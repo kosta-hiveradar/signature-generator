@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HiveRadar Email Signature Generator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f4f5f7;
+      color: #1a1a2e;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1a1a2e;
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    header h1 {
+      color: #FDB915;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    header span {
+      color: #ffffff88;
+      font-size: 14px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 32px 24px;
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .panel {
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      overflow: hidden;
+    }
+
+    .panel-title {
+      background: #1a1a2e;
+      color: #FDB915;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding: 12px 20px;
+    }
+
+    .form-body {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      max-height: calc(100vh - 120px);
+      overflow-y: auto;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #7075DB;
+      margin: 20px 0 10px;
+    }
+
+    .section-label:first-child { margin-top: 0; }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+
+    label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #555;
+    }
+
+    input[type="text"],
+    input[type="url"],
+    input[type="email"],
+    input[type="tel"],
+    input[type="color"],
+    input[type="number"],
+    select,
+    textarea {
+      border: 1.5px solid #e0e0e0;
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 13px;
+      color: #1a1a2e;
+      transition: border-color 0.15s;
+      width: 100%;
+      background: #fafafa;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #7075DB;
+      background: #fff;
+    }
+
+    input[type="color"] {
+      padding: 2px 4px;
+      height: 34px;
+      cursor: pointer;
+    }
+
+    textarea { resize: vertical; min-height: 60px; font-family: inherit; }
+
+    .color-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .color-field {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .color-field input[type="color"] { width: 36px; flex-shrink: 0; }
+    .color-field input[type="text"] { flex: 1; }
+
+    /* Right panel */
+    .right-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .preview-panel .panel-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .preview-area {
+      padding: 24px;
+      min-height: 200px;
+      background: #fff;
+      overflow-x: auto;
+    }
+
+    .output-area {
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 7px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s;
+    }
+
+    .btn-primary {
+      background: #FDB915;
+      color: #1a1a2e;
+    }
+
+    .btn-primary:hover { background: #e5a710; }
+
+    .btn-secondary {
+      background: #7075DB;
+      color: #fff;
+    }
+
+    .btn-secondary:hover { background: #5c61c9; }
+
+    .btn-outline {
+      background: transparent;
+      border: 1.5px solid #e0e0e0;
+      color: #555;
+    }
+
+    .btn-outline:hover { border-color: #7075DB; color: #7075DB; }
+
+    .action-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .html-output {
+      font-family: 'Courier New', monospace;
+      font-size: 11px;
+      background: #f0f0f0;
+      border: 1.5px solid #e0e0e0;
+      border-radius: 6px;
+      padding: 12px;
+      max-height: 200px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: #333;
+      display: none;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #1a1a2e;
+      color: #FDB915;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all 0.25s;
+      pointer-events: none;
+      z-index: 1000;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .gmail-instructions {
+      background: #f0f2ff;
+      border: 1.5px solid #c5c8f5;
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-size: 13px;
+      color: #444;
+      line-height: 1.6;
+    }
+
+    .gmail-instructions strong { color: #7075DB; }
+
+    .gmail-instructions ol {
+      padding-left: 18px;
+      margin-top: 6px;
+    }
+
+    @media (max-width: 900px) {
+      .container { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>HiveRadar Signature Generator</h1>
+  <span>CRM Integration Tool</span>
+</header>
+
+<div class="container">
+  <!-- Left: Form -->
+  <div class="panel">
+    <div class="panel-title">Signature Details</div>
+    <div class="form-body">
+
+      <div class="section-label">Personal Info</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="firstName">First Name</label>
+          <input type="text" id="firstName" placeholder="Kosta" value="Kosta">
+        </div>
+        <div class="form-group">
+          <label for="lastName">Last Name</label>
+          <input type="text" id="lastName" placeholder="Iliuchok" value="Iliuchok">
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="jobTitle">Job Title</label>
+        <input type="text" id="jobTitle" placeholder="CEO" value="CEO">
+      </div>
+      <div class="form-group">
+        <label for="company">Company</label>
+        <input type="text" id="company" placeholder="HiveRadar Inc." value="HiveRadar Inc.">
+      </div>
+
+      <div class="section-label">Contact</div>
+      <div class="form-group">
+        <label for="phone">Phone</label>
+        <input type="tel" id="phone" placeholder="416 637 0325" value="416 637 0325">
+      </div>
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input type="email" id="email" placeholder="kosta@hiveradar.com" value="kosta@hiveradar.com">
+      </div>
+      <div class="form-group">
+        <label for="website">Website</label>
+        <input type="text" id="website" placeholder="www.hiveradar.com" value="www.hiveradar.com">
+      </div>
+      <div class="form-group">
+        <label for="address">Address</label>
+        <input type="text" id="address" placeholder="43 Britain St., Suite A01, Toronto, ON" value="43 Britain St., Suite A01, Toronto, ON M5A 1R7, Canada">
+      </div>
+
+      <div class="section-label">Profile Photo</div>
+      <div class="form-group">
+        <label for="photoUrl">Photo URL</label>
+        <input type="url" id="photoUrl" placeholder="https://...">
+      </div>
+      <div class="form-group">
+        <label for="photoSize">Photo Size (px)</label>
+        <input type="number" id="photoSize" value="100" min="40" max="200">
+      </div>
+
+      <div class="section-label">Social Links</div>
+      <div class="form-group">
+        <label for="linkedin">LinkedIn URL</label>
+        <input type="url" id="linkedin" placeholder="https://www.linkedin.com/company/hiveradar/" value="https://www.linkedin.com/company/hiveradar/">
+      </div>
+      <div class="form-group">
+        <label for="twitter">Twitter/X URL</label>
+        <input type="url" id="twitter" placeholder="https://x.com/HiveRadar" value="https://x.com/HiveRadar">
+      </div>
+      <div class="form-group">
+        <label for="facebook">Facebook URL</label>
+        <input type="url" id="facebook" placeholder="https://www.facebook.com/hiveradar/" value="https://www.facebook.com/hiveradar/">
+      </div>
+      <div class="form-group">
+        <label for="instagram">Instagram URL</label>
+        <input type="url" id="instagram" placeholder="https://www.instagram.com/hiveradar/">
+      </div>
+
+      <div class="section-label">Banner</div>
+      <div class="form-group">
+        <label for="bannerUrl">Banner Image URL</label>
+        <input type="url" id="bannerUrl" placeholder="https://..." value="https://www.hiveradar.com/products/edc-4u-nucpro/images/portable-dc/hiveradar-edc-banner.png">
+      </div>
+      <div class="form-group">
+        <label for="bannerLinkUrl">Banner Link URL</label>
+        <input type="url" id="bannerLinkUrl" placeholder="https://www.hiveradar.com" value="https://www.hiveradar.com">
+      </div>
+      <div class="form-group">
+        <label for="bannerMaxWidth">Banner Max Width (px)</label>
+        <input type="number" id="bannerMaxWidth" value="600" min="200" max="800">
+      </div>
+
+      <div class="section-label">Style</div>
+      <div class="color-row">
+        <div class="form-group">
+          <label>Accent Color</label>
+          <div class="color-field">
+            <input type="color" id="accentColorPicker" value="#FDB915">
+            <input type="text" id="accentColor" value="#FDB915" maxlength="7">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Social Icon Color</label>
+          <div class="color-field">
+            <input type="color" id="socialBgColorPicker" value="#7075DB">
+            <input type="text" id="socialBgColor" value="#7075DB" maxlength="7">
+          </div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="fontFamily">Font</label>
+        <select id="fontFamily">
+          <option value="Arial" selected>Arial</option>
+          <option value="Helvetica">Helvetica</option>
+          <option value="Georgia">Georgia</option>
+          <option value="Trebuchet MS">Trebuchet MS</option>
+          <option value="Verdana">Verdana</option>
+        </select>
+      </div>
+
+      <div class="section-label">Legal Disclaimer (optional)</div>
+      <div class="form-group">
+        <textarea id="disclaimer" placeholder="This email and any attachments are confidential..."></textarea>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Right: Preview + Output -->
+  <div class="right-panel">
+
+    <div class="panel preview-panel">
+      <div class="panel-title">
+        <span>Live Preview</span>
+      </div>
+      <div class="preview-area" id="previewArea">
+        <em style="color:#999;font-size:13px;">Fill in the form to see your signature preview</em>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Export</div>
+      <div class="output-area">
+        <div class="action-row">
+          <button class="btn btn-primary" onclick="copySignatureRich()">
+            📋 Copy for Gmail
+          </button>
+          <button class="btn btn-secondary" onclick="copySignatureHtml()">
+            &lt;/&gt; Copy HTML
+          </button>
+          <button class="btn btn-outline" onclick="toggleHtmlView()">
+            View HTML
+          </button>
+        </div>
+        <pre class="html-output" id="htmlOutput"></pre>
+
+        <div class="gmail-instructions">
+          <strong>How to paste into Gmail:</strong>
+          <ol>
+            <li>Click <strong>"Copy for Gmail"</strong> above</li>
+            <li>Open Gmail → Settings → <strong>See all settings</strong></li>
+            <li>Under <strong>General</strong>, scroll to <strong>Signature</strong></li>
+            <li>Click into the signature text box and press <strong>Ctrl+V</strong> (or Cmd+V on Mac)</li>
+            <li>Click <strong>Save Changes</strong> at the bottom</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  let currentHtml = '';
+
+  function val(id) {
+    return document.getElementById(id)?.value?.trim() || '';
+  }
+
+  async function updatePreview() {
+    const body = {
+      firstName:    val('firstName'),
+      lastName:     val('lastName'),
+      jobTitle:     val('jobTitle'),
+      company:      val('company'),
+      phone:        val('phone'),
+      email:        val('email'),
+      website:      val('website'),
+      address:      val('address'),
+      photoUrl:     val('photoUrl'),
+      photoSize:    Number(val('photoSize')) || 100,
+      bannerUrl:    val('bannerUrl'),
+      bannerLinkUrl: val('bannerLinkUrl'),
+      bannerMaxWidth: Number(val('bannerMaxWidth')) || 600,
+      social: {
+        linkedin:  val('linkedin'),
+        twitter:   val('twitter'),
+        facebook:  val('facebook'),
+        instagram: val('instagram'),
+      },
+      accentColor:   val('accentColor'),
+      socialBgColor: val('socialBgColor'),
+      fontFamily:    val('fontFamily'),
+      disclaimer:    val('disclaimer'),
+    };
+
+    try {
+      const res = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      currentHtml = data.html;
+      document.getElementById('previewArea').innerHTML = currentHtml;
+      document.getElementById('htmlOutput').textContent = currentHtml;
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  // Sync color pickers with text inputs
+  document.getElementById('accentColorPicker').addEventListener('input', e => {
+    document.getElementById('accentColor').value = e.target.value;
+    updatePreview();
+  });
+  document.getElementById('socialBgColorPicker').addEventListener('input', e => {
+    document.getElementById('socialBgColor').value = e.target.value;
+    updatePreview();
+  });
+  document.getElementById('accentColor').addEventListener('input', e => {
+    if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) {
+      document.getElementById('accentColorPicker').value = e.target.value;
+    }
+    debouncedUpdate();
+  });
+  document.getElementById('socialBgColor').addEventListener('input', e => {
+    if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) {
+      document.getElementById('socialBgColorPicker').value = e.target.value;
+    }
+    debouncedUpdate();
+  });
+
+  // Debounced live update
+  let debounceTimer;
+  function debouncedUpdate() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(updatePreview, 300);
+  }
+
+  // Attach listeners to all inputs
+  document.querySelectorAll('input, select, textarea').forEach(el => {
+    el.addEventListener('input', debouncedUpdate);
+    el.addEventListener('change', debouncedUpdate);
+  });
+
+  function showToast(msg) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2500);
+  }
+
+  // Copy as rich HTML (for pasting into Gmail's WYSIWYG editor)
+  async function copySignatureRich() {
+    if (!currentHtml) return;
+    try {
+      const blob = new Blob([currentHtml], { type: 'text/html' });
+      const plain = new Blob([''], { type: 'text/plain' });
+      await navigator.clipboard.write([
+        new ClipboardItem({ 'text/html': blob, 'text/plain': plain })
+      ]);
+      showToast('✓ Copied! Paste directly into Gmail signature settings.');
+    } catch (e) {
+      // Fallback for browsers that don't support ClipboardItem
+      fallbackCopyRich();
+    }
+  }
+
+  function fallbackCopyRich() {
+    const container = document.createElement('div');
+    container.innerHTML = currentHtml;
+    container.style.cssText = 'position:fixed;left:-9999px;top:0;';
+    document.body.appendChild(container);
+    const sel = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(container);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    document.execCommand('copy');
+    sel.removeAllRanges();
+    document.body.removeChild(container);
+    showToast('✓ Copied! Paste directly into Gmail signature settings.');
+  }
+
+  async function copySignatureHtml() {
+    if (!currentHtml) return;
+    try {
+      await navigator.clipboard.writeText(currentHtml);
+      showToast('✓ HTML copied to clipboard.');
+    } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = currentHtml;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('✓ HTML copied to clipboard.');
+    }
+  }
+
+  function toggleHtmlView() {
+    const el = document.getElementById('htmlOutput');
+    el.style.display = el.style.display === 'none' || !el.style.display ? 'block' : 'none';
+  }
+
+  // Initial render
+  updatePreview();
+</script>
+
+</body>
+</html>
