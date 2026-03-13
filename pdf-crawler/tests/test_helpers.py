@@ -103,3 +103,7 @@ class TestUrlToPath:
     def test_output_is_pdf_extension(self):
         p = url_to_path("https://example.com/page", self.BASE, self.OUT)
         assert p.suffix == ".pdf"
+
+    def test_custom_extension(self):
+        p = url_to_path("https://example.com/page", self.BASE, self.OUT, ext=".png")
+        assert p.suffix == ".png"

@@ -2,7 +2,8 @@
 Integration tests for the crawler.
 
 Spins up a real aiohttp HTTP server, runs the crawler against it with a real
-Playwright/Chromium browser, and asserts that the correct PDFs are created on disk.
+Playwright/Chromium browser, and asserts that the correct output files are
+created on disk.
 """
 import asyncio
 import os
@@ -11,7 +12,6 @@ import threading
 from pathlib import Path
 
 import pytest
-import pytest_asyncio
 from aiohttp import web
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -56,20 +56,39 @@ SITE = {
     "/blog/post-2": "<html><body><h1>Post 2</h1></body></html>",
 }
 
+# Site where links are only in data-href attributes (no <a href>).
+DATA_HREF_SITE = {
+    "/": """
+        <html><body>
+          <span data-href="/page-a">Page A</span>
+          <span data-href="/page-b">Page B</span>
+        </body></html>
+    """,
+    "/page-a": "<html><body><h1>Page A</h1></body></html>",
+    "/page-b": "<html><body><h1>Page B</h1></body></html>",
+}
 
-async def handle(request):
-    path = request.path
-    body = SITE.get(path)
-    if body is None:
-        return web.Response(status=404, text="Not found")
-    return web.Response(text=body, content_type="text/html")
+
+async def make_handler(site: dict):
+    async def handle(request):
+        body = site.get(request.path)
+        if body is None:
+            return web.Response(status=404, text="Not found")
+        return web.Response(text=body, content_type="text/html")
+    return handle
 
 
-@pytest.fixture(scope="module")
-def local_server():
-    """Start an aiohttp server in a background thread and yield its base URL."""
+def start_server(site: dict) -> tuple[str, asyncio.AbstractEventLoop, threading.Thread]:
+    """Start an aiohttp server in a background thread; return (base_url, loop, thread)."""
     loop = asyncio.new_event_loop()
     app = web.Application()
+
+    async def handle(request):
+        body = site.get(request.path)
+        if body is None:
+            return web.Response(status=404, text="Not found")
+        return web.Response(text=body, content_type="text/html")
+
     app.router.add_route("GET", "/{path_info:.*}", handle)
     app.router.add_route("GET", "/", handle)
 
@@ -77,128 +96,130 @@ def local_server():
 
     async def start():
         await runner.setup()
-        site = web.TCPSite(runner, "127.0.0.1", 0)
-        await site.start()
-        port = runner.addresses[0][1]
-        return port
+        s = web.TCPSite(runner, "127.0.0.1", 0)
+        await s.start()
+        return runner.addresses[0][1]
 
     port = loop.run_until_complete(start())
-
     thread = threading.Thread(target=loop.run_forever, daemon=True)
     thread.start()
+    return f"http://127.0.0.1:{port}", loop, thread
 
-    base_url = f"http://127.0.0.1:{port}"
+
+@pytest.fixture(scope="module")
+def local_server():
+    base_url, loop, thread = start_server(SITE)
     yield base_url
+    loop.call_soon_threadsafe(loop.stop)
+    thread.join(timeout=5)
 
-    async def stop():
-        await runner.cleanup()
 
-    asyncio.run_until_complete_from_thread = None  # safety
+@pytest.fixture(scope="module")
+def data_href_server():
+    base_url, loop, thread = start_server(DATA_HREF_SITE)
+    yield base_url
     loop.call_soon_threadsafe(loop.stop)
     thread.join(timeout=5)
 
 
 # ---------------------------------------------------------------------------
-# Integration tests
+# PDF integration tests
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
 async def test_crawl_creates_pdfs_for_all_pages(local_server, tmp_path):
     """The crawler must produce one PDF per unique in-domain page."""
-    await crawl(
-        root_url=local_server,
-        out_dir=tmp_path,
-        concurrency=2,
-        strip_query=False,
-    )
+    await crawl(root_url=local_server, out_dir=tmp_path, concurrency=2, strip_query=False)
 
     pdfs = list(tmp_path.rglob("*.pdf"))
-    # We have 5 distinct pages in SITE
     assert len(pdfs) == 5, f"Expected 5 PDFs, got {len(pdfs)}: {pdfs}"
 
 
 @pytest.mark.asyncio
 async def test_crawl_mirrors_url_structure(local_server, tmp_path):
     """PDFs for nested paths must be placed in matching subdirectories."""
-    await crawl(
-        root_url=local_server,
-        out_dir=tmp_path,
-        concurrency=2,
-        strip_query=False,
-    )
+    await crawl(root_url=local_server, out_dir=tmp_path, concurrency=2, strip_query=False)
 
     blog_dir = tmp_path / "blog"
     assert blog_dir.is_dir(), "blog/ subdirectory should exist"
-
-    post1 = blog_dir / "post-1.pdf"
-    post2 = blog_dir / "post-2.pdf"
-    assert post1.exists(), "post-1.pdf should exist under blog/"
-    assert post2.exists(), "post-2.pdf should exist under blog/"
+    assert (blog_dir / "post-1.pdf").exists()
+    assert (blog_dir / "post-2.pdf").exists()
 
 
 @pytest.mark.asyncio
 async def test_crawl_does_not_follow_external_links(local_server, tmp_path):
     """External domains must never be crawled."""
-    await crawl(
-        root_url=local_server,
-        out_dir=tmp_path,
-        concurrency=2,
-        strip_query=False,
-    )
-    # No PDF path should contain 'external'
-    pdfs = list(tmp_path.rglob("*.pdf"))
-    names = [str(p) for p in pdfs]
+    await crawl(root_url=local_server, out_dir=tmp_path, concurrency=2, strip_query=False)
+    names = [str(p) for p in tmp_path.rglob("*.pdf")]
     assert not any("external" in n for n in names)
 
 
 @pytest.mark.asyncio
 async def test_crawl_skips_binary_extensions(local_server, tmp_path):
-    """Links to .jpg/.png/etc. must not produce PDFs."""
-    await crawl(
-        root_url=local_server,
-        out_dir=tmp_path,
-        concurrency=2,
-        strip_query=False,
-    )
-    pdfs = list(tmp_path.rglob("*.pdf"))
-    names = [str(p) for p in pdfs]
+    """Links to .jpg/.png/etc. must not produce output files."""
+    await crawl(root_url=local_server, out_dir=tmp_path, concurrency=2, strip_query=False)
+    names = [str(p) for p in tmp_path.rglob("*.pdf")]
     assert not any("image" in n for n in names)
 
 
 @pytest.mark.asyncio
 async def test_crawl_no_duplicate_pdfs(local_server, tmp_path):
-    """Each page URL must produce exactly one PDF (no duplicates from cycles)."""
-    await crawl(
-        root_url=local_server,
-        out_dir=tmp_path,
-        concurrency=2,
-        strip_query=False,
-    )
-    pdfs = list(tmp_path.rglob("*.pdf"))
-    paths = [str(p) for p in pdfs]
-    assert len(paths) == len(set(paths)), "Duplicate PDFs found"
+    """Each page URL must produce exactly one file (no duplicates from cycles)."""
+    await crawl(root_url=local_server, out_dir=tmp_path, concurrency=2, strip_query=False)
+    paths = [str(p) for p in tmp_path.rglob("*.pdf")]
+    assert len(paths) == len(set(paths))
 
 
 @pytest.mark.asyncio
 async def test_crawl_pdfs_are_non_empty(local_server, tmp_path):
-    """Every exported PDF must be a non-empty file (valid Chromium PDF output)."""
-    await crawl(
-        root_url=local_server,
-        out_dir=tmp_path,
-        concurrency=2,
-        strip_query=False,
-    )
+    """Every exported PDF must be a non-empty file."""
+    await crawl(root_url=local_server, out_dir=tmp_path, concurrency=2, strip_query=False)
     for pdf in tmp_path.rglob("*.pdf"):
         assert pdf.stat().st_size > 0, f"{pdf} is empty"
 
 
+# ---------------------------------------------------------------------------
+# Screenshot mode
+# ---------------------------------------------------------------------------
+
 @pytest.mark.asyncio
-async def test_strip_query_deduplicates_urls(local_server, tmp_path):
-    """With strip_query=True, ?foo=1 and ?foo=2 on the same path count as one page."""
-    # Manually inject a URL with a query string into the visited set via the
-    # normalise helper — we test the dedup logic without needing the server to
-    # serve query-string variants.
-    base = local_server
-    u1 = normalise(f"{base}/about?ref=a", strip_query=True)
-    u2 = normalise(f"{base}/about?ref=b", strip_query=True)
-    assert u1 == u2, "strip_query should collapse different query strings to the same URL"
+async def test_screenshot_mode_saves_pngs(local_server, tmp_path):
+    """--screenshot must produce .png files, not .pdf."""
+    await crawl(root_url=local_server, out_dir=tmp_path, concurrency=2,
+                strip_query=False, screenshot=True)
+    pngs = list(tmp_path.rglob("*.png"))
+    pdfs = list(tmp_path.rglob("*.pdf"))
+    assert len(pngs) == 5, f"Expected 5 PNGs, got {len(pngs)}"
+    assert len(pdfs) == 0, "No PDFs should exist in screenshot mode"
+
+
+@pytest.mark.asyncio
+async def test_screenshot_files_are_non_empty(local_server, tmp_path):
+    """Every screenshot PNG must be non-empty."""
+    await crawl(root_url=local_server, out_dir=tmp_path, concurrency=2,
+                strip_query=False, screenshot=True)
+    for png in tmp_path.rglob("*.png"):
+        assert png.stat().st_size > 0, f"{png} is empty"
+
+
+# ---------------------------------------------------------------------------
+# data-href link discovery
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_data_href_links_are_followed(data_href_server, tmp_path):
+    """Links in data-href attributes must be discovered and crawled."""
+    await crawl(root_url=data_href_server, out_dir=tmp_path, concurrency=2, strip_query=False)
+    pdfs = list(tmp_path.rglob("*.pdf"))
+    assert len(pdfs) == 3, f"Expected 3 PDFs (root + page-a + page-b), got {len(pdfs)}: {pdfs}"
+
+
+# ---------------------------------------------------------------------------
+# URL normalisation / deduplication
+# ---------------------------------------------------------------------------
+
+def test_strip_query_deduplicates_urls():
+    """strip_query=True should collapse different query strings to the same URL."""
+    u1 = normalise("https://example.com/about?ref=a", strip_query=True)
+    u2 = normalise("https://example.com/about?ref=b", strip_query=True)
+    assert u1 == u2
