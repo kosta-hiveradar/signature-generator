@@ -51,8 +51,8 @@ function contactRow(iconUrl, href, text, iconColor, newTab) {
 }
 
 function socialButton(url, iconData, socialBgColor) {
-  return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:0;background-color:${escapeHtml(socialBgColor)};border-radius:50%;">
-    <img src="${escapeHtml(iconData.icon)}" alt="${escapeHtml(iconData.label)}" width="24" height="24"
+  return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(iconData.label)} profile" style="display:inline-block;padding:0;background-color:${escapeHtml(socialBgColor)};border-radius:50%;">
+    <img src="${escapeHtml(iconData.icon)}" alt="${escapeHtml(iconData.label)}" width="24" height="24" border="0"
       style="background-color:${escapeHtml(socialBgColor)};max-width:24px;display:block;border-radius:inherit;">
   </a>`;
 }
@@ -198,7 +198,7 @@ function generateSignature(opts = {}) {
             ${bannerLinkUrl
               ? `<a href="${escapeHtml(bannerLinkUrl)}" target="_blank" rel="noopener noreferrer" style="display:block;">`
               : ''}
-            <img src="${escapeHtml(bannerUrl)}" alt="Banner"
+            <img src="${escapeHtml(bannerUrl)}" alt="Banner" border="0"
               style="display:block;max-width:${parseInt(bannerMaxWidth, 10)}px;width:100%;border:0;text-decoration:none;">
             ${bannerLinkUrl ? '</a>' : ''}
           </td></tr>
