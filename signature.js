@@ -28,28 +28,32 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-function contactRow(iconUrl, href, text, iconColor) {
+function contactRow(iconUrl, href, text, iconColor, newTab) {
+  const targetAttr = newTab ? ' target="_blank" rel="noopener noreferrer"' : '';
+  const textHtml = href
+    ? `<a href="${escapeHtml(href)}"${targetAttr} style="text-decoration:none;color:#000000;font-size:14px;">${escapeHtml(text)}</a>`
+    : `<span style="color:#000000;font-size:14px;">${escapeHtml(text)}</span>`;
   return `
     <tr style="vertical-align:middle;height:28px;">
       <td width="26" style="vertical-align:middle;">
-        <table cellpadding="0" cellspacing="0" border="0" style="width:26px;">
+        <table cellpadding="0" cellspacing="0" border="0" role="presentation" style="width:26px;">
           <tbody><tr><td style="vertical-align:bottom;">
             <span style="display:inline-block;background-color:${escapeHtml(iconColor)};">
-              <img src="${escapeHtml(iconUrl)}" width="18" style="display:block;background-image:linear-gradient(${escapeHtml(iconColor)},${escapeHtml(iconColor)});">
+              <img src="${escapeHtml(iconUrl)}" width="18" height="18" style="display:block;">
             </span>
           </td></tr></tbody>
         </table>
       </td>
       <td style="padding:0;color:#000000;">
-        <a href="${escapeHtml(href)}" style="text-decoration:none;color:#000000;font-size:14px;">${escapeHtml(text)}</a>
+        ${textHtml}
       </td>
     </tr>`;
 }
 
 function socialButton(url, iconData, socialBgColor) {
-  return `<a href="${escapeHtml(url)}" style="display:inline-block;padding:0;background-color:${escapeHtml(socialBgColor)};border-radius:50%;">
-    <img src="${escapeHtml(iconData.icon)}" alt="${escapeHtml(iconData.label)}" width="24" loading="lazy"
-      style="background-color:${escapeHtml(socialBgColor)};max-width:135px;display:block;border-radius:inherit;">
+  return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:0;background-color:${escapeHtml(socialBgColor)};border-radius:50%;">
+    <img src="${escapeHtml(iconData.icon)}" alt="${escapeHtml(iconData.label)}" width="24" height="24"
+      style="background-color:${escapeHtml(socialBgColor)};max-width:24px;display:block;border-radius:inherit;">
   </a>`;
 }
 
@@ -96,15 +100,18 @@ function generateSignature(opts = {}) {
     disclaimer = '',
   } = opts;
 
-  const tableBase = `cellpadding="0" cellspacing="0" border="0" style="vertical-align:-webkit-baseline-middle;font-size:medium;font-family:${escapeHtml(fontFamily)};"`;
+  const safeFontStack = `${escapeHtml(fontFamily)}, Arial, Helvetica, sans-serif`;
+  const tableAttrs = `cellpadding="0" cellspacing="0" border="0" role="presentation"`;
+  const tableBaseStyle = `vertical-align:top;font-size:14px;font-family:${safeFontStack};`;
+  const tableBase = `${tableAttrs} style="${tableBaseStyle}"`;
 
   // --- Left column: photo + social icons ---
   const photoSection = photoUrl ? `
     <tr><td style="text-align:center;">
-      <img src="${escapeHtml(photoUrl)}" role="presentation" width="${photoSize}"
+      <img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(firstName || 'Profile photo')}" width="${photoSize}" height="${photoSize}"
         style="max-width:${photoSize}px;display:block;border-radius:4px;">
     </td></tr>
-    <tr><td height="12"></td></tr>` : '';
+    <tr><td height="12" style="height:12px;line-height:12px;font-size:12px;">&nbsp;</td></tr>` : '';
 
   const socialLinks = Object.entries(social)
     .filter(([, url]) => url && SOCIAL_ICONS[url.toLowerCase().split('/')[2]] !== undefined || url)
@@ -129,34 +136,36 @@ function generateSignature(opts = {}) {
         </tbody>
       </table>
     </td>
-    <td width="46"><div style="width:46px;"></div></td>` : '';
+    <td width="46" style="width:46px;"></td>` : '';
 
   // --- Right column: name, company, contact details ---
-  const nameHtml = `<h2 style="margin:0;font-size:18px;font-family:${escapeHtml(fontFamily)};color:#000000;font-weight:600;line-height:28px;">
+  const nameHtml = `<p style="margin:0;font-size:18px;font-family:${safeFontStack};color:#000000;font-weight:600;line-height:28px;">
     <span>${escapeHtml(firstName)}</span>${firstName && lastName ? '<span>&nbsp;</span>' : ''}<span>${escapeHtml(lastName)}</span>
-  </h2>`;
+  </p>`;
 
   const jobTitleHtml = jobTitle ? `<div style="margin:0;font-weight:500;color:#666666;font-size:14px;line-height:22px;">${escapeHtml(jobTitle)}</div>` : '';
   const companyHtml = company ? `<div style="margin:0;font-weight:500;color:#000000;font-size:14px;line-height:22px;">${escapeHtml(company)}</div>` : '';
 
   const divider = `
-    <table ${tableBase} style="width:100%;">
+    <table ${tableAttrs} style="${tableBaseStyle}width:100%;">
       <tbody>
-        <tr><td height="16"></td></tr>
-        <tr><td style="width:100%;height:1px;border-bottom:1px solid ${escapeHtml(accentColor)};border-left:none;display:block;"></td></tr>
-        <tr><td height="16"></td></tr>
+        <tr><td height="16" style="height:16px;line-height:16px;font-size:16px;">&nbsp;</td></tr>
+        <tr><td height="1" style="height:1px;background-color:${escapeHtml(accentColor)};line-height:1px;font-size:1px;">&nbsp;</td></tr>
+        <tr><td height="16" style="height:16px;line-height:16px;font-size:16px;">&nbsp;</td></tr>
       </tbody>
     </table>`;
 
+  const telHref = `tel:${phone.replace(/[\s\-().]/g, '')}`;
+  const websiteHref = website.startsWith('http') ? website : `https://${website}`;
   const contactRows = [
-    phone   && contactRow(CONTACT_ICONS.phone,   `tel:${phone}`,         phone,          accentColor),
-    email   && contactRow(CONTACT_ICONS.email,   `mailto:${email}`,      email,          accentColor),
-    website && contactRow(CONTACT_ICONS.website, website.startsWith('http') ? website : `//${website}`, website, accentColor),
-    address && contactRow(CONTACT_ICONS.address, '#',                     address,        accentColor),
+    phone   && contactRow(CONTACT_ICONS.phone,   telHref,      phone,   accentColor, false),
+    email   && contactRow(CONTACT_ICONS.email,   `mailto:${email}`, email, accentColor, false),
+    website && contactRow(CONTACT_ICONS.website, websiteHref,  website, accentColor, true),
+    address && contactRow(CONTACT_ICONS.address, null,         address, accentColor, false),
   ].filter(Boolean).join('');
 
   const contactTable = contactRows ? `
-    <table ${tableBase} style="line-height:1;">
+    <table ${tableAttrs} style="${tableBaseStyle}line-height:1;">
       <tbody>${contactRows}</tbody>
     </table>` : '';
 
@@ -184,13 +193,13 @@ function generateSignature(opts = {}) {
     <tr><td>
       <table ${tableBase}>
         <tbody>
-          <tr><td height="16"></td></tr>
+          <tr><td height="16" style="height:16px;line-height:16px;font-size:16px;">&nbsp;</td></tr>
           <tr><td>
             ${bannerLinkUrl
-              ? `<a href="${escapeHtml(bannerLinkUrl)}" target="_blank" rel="noopener noreferrer">`
+              ? `<a href="${escapeHtml(bannerLinkUrl)}" target="_blank" rel="noopener noreferrer" style="display:block;">`
               : ''}
             <img src="${escapeHtml(bannerUrl)}" alt="Banner"
-              style="display:block;max-width:${parseInt(bannerMaxWidth, 10)}px;width:100%;text-decoration:none;">
+              style="display:block;max-width:${parseInt(bannerMaxWidth, 10)}px;width:100%;border:0;text-decoration:none;">
             ${bannerLinkUrl ? '</a>' : ''}
           </td></tr>
         </tbody>
